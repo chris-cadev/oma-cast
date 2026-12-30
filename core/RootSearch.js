@@ -253,13 +253,15 @@ var CALCULATOR_ID = "calculator:result"
 function fileCandidate(entry) {
   var path = typeof entry === "string" ? entry : String(entry.path || "")
   var isDir = typeof entry === "object" && entry !== null ? !!entry.dir : false
+  var recent = typeof entry === "object" && entry !== null ? !!entry.recent : false
   var name = path.replace(/\/+$/, "").split("/").pop() || path
   return {
     id: "file:" + path, type: "command", kind: "file",
-    title: name, subtitle: path, typeLabel: isDir ? "Folder" : "File",
+    title: name, subtitle: path,
+    typeLabel: recent ? "Recent" : (isDir ? "Folder" : "File"),
     // nf-fa-folder () for folders, nf-fa-file () for files.
     glyph: isDir ? "\uf07b" : "\uf15b",
-    filePath: path, isDir: isDir, rootSearch: { when: "searching" }
+    filePath: path, isDir: isDir, rootSearch: { when: "always" }
   }
 }
 
@@ -369,6 +371,10 @@ function rootSections(candidates, query, ctx, deps) {
 
   var out = []
   if (favorites.length) out.push({ id: "favorites", title: "Favorites", rows: favorites.map(function(c) { return { candidate: c, record: null } }) })
+  if (!filtered && ctx.files && ctx.files.length) {
+    var recent = fileSections(ctx.files.filter(function(e) { return e && e.recent }))
+    if (recent.length) { recent[0].id = "recent-files"; recent[0].title = "Recent Files"; out.push(recent[0]) }
+  }
   if (suggestions.length) out.push({ id: "suggestions", title: "Suggestions", rows: suggestions })
   if (commands.length) out.push({ id: "commands", title: "Commands", rows: commands })
   if (apps.length) out.push({ id: "apps", title: "Applications", rows: apps })

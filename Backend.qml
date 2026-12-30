@@ -675,6 +675,7 @@ Item {
           if (query.trim() && ctx.filter === "all") ctx.calculation = backend.calculate(query)
           ctx.files = ctx.filter === "all" ? fileFinder.results : []
           fileFinder.search(query)
+          if (!query.trim()) fileFinder.refreshRecents()
           sections = RootSearch.rootSections(backend.candidates, query, ctx, backend.deps)
         }
         if (view && view.kind === "emoji") return sections
