@@ -63,9 +63,14 @@ PanelWindow {
   // the keyboard request, and this turns false once Hyprland has moved the
   // keyboard elsewhere: the earliest moment another window can take focus.
   readonly property bool hasKeyboard: keyboardProbe.active
+  property bool armNativeClipboard: false
   Item {
     id: keyboardProbe
     readonly property bool active: Window.active
+    onActiveChanged: if (active && window.armNativeClipboard) {
+      window.armNativeClipboard = false
+      window.pasteClipboard()
+    }
   }
   anchors { top: true; bottom: true; left: true; right: true }
   color: "transparent"

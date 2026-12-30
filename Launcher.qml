@@ -157,6 +157,12 @@ Item {
       return root.opened ? "true" : "false"
     }
 
+    // Arma el pegado automático al volver el foco desde el historial nativo.
+    function armNativeClipboard(): string {
+      window.armNativeClipboard = true
+      return "ok"
+    }
+
     function ping(): string {
       return "ok"
     }
