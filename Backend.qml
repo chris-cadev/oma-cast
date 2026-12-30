@@ -673,6 +673,8 @@ Item {
         else {
           ctx.filter = String(data && data.filter || "all")
           if (query.trim() && ctx.filter === "all") ctx.calculation = backend.calculate(query)
+          ctx.files = ctx.filter === "all" ? fileFinder.results : []
+          fileFinder.search(query)
           sections = RootSearch.rootSections(backend.candidates, query, ctx, backend.deps)
         }
         if (view && view.kind === "emoji") return sections
@@ -682,6 +684,7 @@ Item {
       },
       getActions: function(data) {
         var rowId = String(data && data.id || "")
+        if (rowId.indexOf("file:") === 0) return RootSearch.fileActions()
         if (rowId === RootSearch.CALCULATOR_ID) return RootSearch.actionsFor({ kind: "calculator" })
         if (rowId.indexOf("calculator-history:") === 0) return RootSearch.actionsFor({ kind: "calculator-history" })
         if (rowId.indexOf("theme:") === 0) {
@@ -707,6 +710,10 @@ Item {
       getItemInfo: function(data) {
         var rowId = String(data && data.id || "")
         var nowMs = Date.now()
+        if (rowId.indexOf("file:") === 0) {
+          var path = rowId.slice("file:".length)
+          return [{ label: "Path", value: path }, { label: "Type", value: "File" }]
+        }
         if (rowId === RootSearch.CALCULATOR_ID) {
           var calc = backend.calculate(String(data.query || ""))
           return calc ? RootSearch.aboutFor(RootSearch.calculatorCandidate(calc), nowMs) : []
@@ -748,6 +755,15 @@ Item {
         var fallback = RootSearch.FALLBACKS.filter(function(f) { return f.id === (data && data.id) })[0]
         if (fallback) {
           Util.execArgv(["omarchy-launch-browser", RootSearch.fallbackUrl(fallback, data.query)])
+          return { close: true }
+        }
+        if (data && String(data.id).indexOf("file:") === 0) {
+          var path = String(data.id).slice("file:".length)
+          if (String(data.action || "open") === "copy-path") {
+            clipboard.copy(path)
+            return { close: true, hud: "Copied to Clipboard" }
+          }
+          Util.execArgv(["bash", "-c", 'if [[ -d $1 ]]; then exec folio "$1"; else exec gio open "$1"; fi', "omacast-open-file", path])
           return { close: true }
         }
         // The calculator row is the query itself, evaluated again.
@@ -894,6 +910,12 @@ Item {
   ThemeSource {
     id: themeSource
     onLoaded: backend.emit("themes.changed", null)
+  }
+
+  FileFinder {
+    id: fileFinder
+    home: backend.directoriesReady ? backend.paths.home : ""
+    onRevisionChanged: backend.emit("files.changed", null)
   }
 
   ScriptCommandSource {

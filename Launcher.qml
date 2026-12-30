@@ -12,7 +12,7 @@ Item {
   property var shell: null
   property var manifest: null
 
-  readonly property string pluginId: (root.manifest && root.manifest.id) || "typecraft.omacast"
+  readonly property string pluginId: (root.manifest && root.manifest.id) || "chris.omacast"
 
   property bool opened: false
   property double openedAt: 0

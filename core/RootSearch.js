@@ -250,6 +250,29 @@ function fallbackRows(query) {
 // the query.
 var CALCULATOR_ID = "calculator:result"
 
+function fileCandidate(path) {
+  var name = String(path).split("/").pop() || path
+  return {
+    id: "file:" + path, type: "command", kind: "file",
+    title: name, subtitle: path, typeLabel: "File",
+    glyph: "\uf07b", filePath: path, rootSearch: { when: "searching" }
+  }
+}
+
+function fileSections(files) {
+  if (!files || !files.length) return []
+  return [{ id: "files", title: "Files", rows: files.map(function(p) {
+    return { candidate: fileCandidate(p), record: null }
+  }) }]
+}
+
+function fileActions() {
+  return [
+    { id: "open", title: "Open in Folio", shortcut: "↵", section: "primary", icon: "" },
+    { id: "copy-path", title: "Copy Path", shortcut: "Ctrl Shift C", section: "copy", icon: "" }
+  ]
+}
+
 function calculatorCandidate(calc) {
   return {
     id: CALCULATOR_ID, type: "command", kind: "calculator",
@@ -320,6 +343,7 @@ function rootSections(candidates, query, ctx, deps) {
     var results = deps.Ranker.rank(searchable, q, opts)
     var sections = []
     if (ctx.calculation && !filtered) sections.push({ id: "calculator", title: "Calculator", rows: [{ candidate: calculatorCandidate(ctx.calculation), record: null }] })
+    if (!filtered) sections = sections.concat(fileSections(ctx.files))
     if (results.length > 0) sections.push({ id: "results", title: "Results", rows: results })
     if (!filtered) sections.push({ id: "fallback-commands", title: "Use “" + q + "” with…", rows: fallbackRows(q) })
     return sections
@@ -522,6 +546,9 @@ if (typeof module !== "undefined") {
     menuCandidates: menuCandidates,
     builtinCandidate: builtinCandidate,
     CALCULATOR_ID: CALCULATOR_ID,
+    fileCandidate: fileCandidate,
+    fileSections: fileSections,
+    fileActions: fileActions,
     calculatorCandidate: calculatorCandidate,
     historyCandidate: historyCandidate,
     historySections: historySections,

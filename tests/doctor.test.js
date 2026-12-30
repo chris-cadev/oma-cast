@@ -18,11 +18,11 @@ function doctor(t, log) {
   const plugins = home + "/.config/omarchy/plugins"
   fs.mkdirSync(bin, { recursive: true })
   fs.mkdirSync(plugins, { recursive: true })
-  fs.symlinkSync(root, plugins + "/typecraft.omacast.dev-2")
+  fs.symlinkSync(root, plugins + "/chris.omacast.dev-2")
   for (const name of ["omarchy-shell", "omarchy", "hyprctl"]) {
     fs.writeFileSync(bin + "/" + name, "#!/bin/bash\nexit 1\n", { mode: 0o755 })
   }
-  const plugin = plugins + "/typecraft.omacast.dev-2"
+  const plugin = plugins + "/chris.omacast.dev-2"
   fs.writeFileSync(home + "/shell.log", log(plugin))
   fs.writeFileSync(bin + "/qs", '#!/bin/bash\n[[ $1 == log ]] && cat "$LOG_FILE"\n', { mode: 0o755 })
   const r = spawnSync(path.join(root, "bin/omacast"), ["doctor"], {
@@ -43,7 +43,7 @@ function reloading(name) {
 test("doctor fails on a ReferenceError from the loaded plugin, once per line", (t) => {
   const r = doctor(t, (plugin) => {
     const line = warn(plugin, "ReferenceError: Hyprland is not defined")
-    return reloading("typecraft.omacast.dev-2") + line + line + line
+    return reloading("chris.omacast.dev-2") + line + line + line
   })
   assert.equal(r.status, 1)
   assert.match(r.out, /FAIL {2}the shell logged QML errors for the plugin:/)
@@ -55,7 +55,7 @@ test("doctor fails on a ReferenceError from the loaded plugin, once per line", (
 test("doctor ignores errors from an older dev link and from before the last reload", (t) => {
   const r = doctor(t, (plugin) =>
     warn(plugin, "ReferenceError: Hyprland is not defined") +
-    reloading("typecraft.omacast.dev-2") +
+    reloading("chris.omacast.dev-2") +
     warn(plugin.replace(/dev-2$/, "dev-1"), "ReferenceError: Hyprland is not defined") +
     warn(plugin + "0", "TypeError: x is null"))
   assert.match(r.out, /ok {4}no QML errors in the shell log/, r.out)

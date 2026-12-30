@@ -15,7 +15,7 @@ test("manifest has every field the marketplace lists", () => {
   for (const field of ["id", "name", "version", "author", "description", "kinds", "entryPoints"]) {
     assert.ok(manifest[field], `missing ${field}`)
   }
-  assert.equal(manifest.id, "typecraft.omacast")
+  assert.equal(manifest.id, "chris.omacast")
   assert.equal(manifest.name, "omacast")
   assert.match(manifest.id, /^[A-Za-z0-9][A-Za-z0-9._-]*$/)
   assert.ok(!manifest.id.startsWith("omarchy."))

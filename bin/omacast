@@ -2,7 +2,7 @@
 
 set -uo pipefail
 
-PLUGIN_ID="typecraft.omacast"
+PLUGIN_ID="chris.omacast"
 IPC_TARGET="omacast"
 # The name before 2026-11-01; install, setup and doctor clean up after it.
 LEGACY_ID="typecraft.oma-cast"
