@@ -258,11 +258,7 @@ PanelWindow {
     value: window.contentRevealed ? 1 : 0
   }
 
-  // A reload or disable while shown would otherwise leave Hyprland in the submap.
-  Component.onDestruction: if (window.shown && window.usingHyprland) Hyprland.dispatch('hl.dsp.submap("reset")')
   onShownChanged: {
-    // The "omacast" submap (omacast.lua) lets Super+J/K past Hyprland's binds.
-    if (window.usingHyprland) Hyprland.dispatch('hl.dsp.submap("' + (window.shown ? "omacast" : "reset") + '")')
     if (window.shown) {
       var target = window.focusedScreen()
       // An output that goes away (lid, suspend, dock) takes the layer surface
