@@ -159,7 +159,7 @@ Item {
 
     // Arma el pegado automático al volver el foco desde el historial nativo.
     function armNativeClipboard(): string {
-      window.armNativeClipboard = true
+      launcher.armNativeClipboard = true
       return "ok"
     }
 
