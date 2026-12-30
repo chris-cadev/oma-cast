@@ -63,14 +63,10 @@ PanelWindow {
   // the keyboard request, and this turns false once Hyprland has moved the
   // keyboard elsewhere: the earliest moment another window can take focus.
   readonly property bool hasKeyboard: keyboardProbe.active
-  property bool armNativeClipboard: false
+  property int caret: -1
   Item {
     id: keyboardProbe
     readonly property bool active: Window.active
-    onActiveChanged: if (active && window.armNativeClipboard) {
-      window.armNativeClipboard = false
-      window.pasteClipboard()
-    }
   }
   anchors { top: true; bottom: true; left: true; right: true }
   color: "transparent"
@@ -686,6 +682,7 @@ PanelWindow {
   function setQuery(next) {
     if (window.query === next) return
     window.query = next
+    window.caret = -1
     window.historyIndex = -1
     window.rebuild(true)
   }
@@ -712,7 +709,11 @@ PanelWindow {
       window.argValues = values
     } else {
       if (window.view.kind === "alias") text = text.replace(/\s/g, "")
-      window.setQuery(window.query + text)
+      var c = window.caret
+      var pos = (c === undefined || c === null || c < 0) ? window.query.length : Math.max(0, Math.min(c, window.query.length))
+      var q = window.query
+      window.setQuery(q.slice(0, pos) + text + q.slice(pos))
+      window.caret = pos + text.length
     }
   }
 
@@ -850,6 +851,15 @@ PanelWindow {
       if (ctrl && alt && key === Qt.Key_Down) { window.performIfOffered(["favorite-down"]); return true }
       if (ctrl && key === Qt.Key_Up) { window.jumpSection(-1); return true }
       if (ctrl && key === Qt.Key_Down) { window.jumpSection(1); return true }
+      // Text navigation/editing (readline style) before result navigation.
+      if ((ctrl || alt) && window.argFocus < 0 &&
+          (key === Qt.Key_Left || key === Qt.Key_Right || key === Qt.Key_Backspace || key === Qt.Key_Delete)) {
+        if (window.handleTextNav(event, ctrl, alt)) return true
+      }
+      if (key === Qt.Key_Left || key === Qt.Key_Right || key === Qt.Key_Home || key === Qt.Key_End ||
+          (ctrl && !alt && (key === Qt.Key_A || key === Qt.Key_E || key === Qt.Key_U || key === Qt.Key_K))) {
+        if (window.argFocus < 0 && window.handleTextNav(event, ctrl, alt)) return true
+      }
       var dir = window.direction(event, ctrl, alt, false)
       if (dir < 0) {
         if (window.atRoot && (window.query === "" || window.historyIndex >= 0) && window.selectedIndex === window.nextSelectable(-1, 1) && window.recallHistory(1)) return true
@@ -887,6 +897,63 @@ PanelWindow {
   function isTyping(event) {
     return event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127
       && (event.modifiers === Qt.NoModifier || event.modifiers === Qt.ShiftModifier)
+  }
+
+  // Readline-style word navigation and editing for the query line.
+  // caret === -1 means "at the end" (the default, so pasting/appending behaves
+  // as before); arrow keys and Ctrl+A/E give it a real position.
+  function caretPos() {
+    var c = window.caret
+    return (c === undefined || c === null || c < 0) ? window.query.length : Math.max(0, Math.min(c, window.query.length))
+  }
+
+  function wordStart(text, from) {
+    var i = Math.max(0, Math.min(text.length, from))
+    while (i > 0 && /[\s]/.test(text.charAt(i - 1))) i--
+    while (i > 0 && !/[\s]/.test(text.charAt(i - 1))) i--
+    return i
+  }
+
+  function wordEnd(text, from) {
+    var i = Math.max(0, Math.min(text.length, from))
+    while (i < text.length && /[\s]/.test(text.charAt(i))) i++
+    while (i < text.length && !/[\s]/.test(text.charAt(i))) i++
+    return i
+  }
+
+  function handleTextNav(event, ctrl, alt) {
+    var key = event.key
+    var q = window.query
+    var pos = caretPos()
+    var byWord = ctrl || alt
+    if (key === Qt.Key_Left) {
+      if (byWord) window.caret = wordStart(q, pos)
+      else window.caret = Math.max(0, pos - 1)
+      return true
+    }
+    if (key === Qt.Key_Right) {
+      if (byWord) window.caret = wordEnd(q, pos)
+      else window.caret = Math.min(q.length, pos + 1)
+      return true
+    }
+    if (key === Qt.Key_Home || (ctrl && !alt && key === Qt.Key_A)) { window.caret = 0; return true }
+    if (key === Qt.Key_End || (ctrl && !alt && key === Qt.Key_E)) { window.caret = -1; return true }
+    if (key === Qt.Key_Backspace) {
+      if (!pos) return false
+      var cut = byWord ? wordStart(q, pos) : pos - 1
+      window.setQuery(q.slice(0, cut) + q.slice(pos))
+      window.caret = cut
+      return true
+    }
+    if (key === Qt.Key_Delete) {
+      if (pos >= q.length) return false
+      var end = byWord ? wordEnd(q, pos) : pos + 1
+      window.setQuery(q.slice(0, pos) + q.slice(end))
+      return true
+    }
+    if (ctrl && !alt && key === Qt.Key_U) { window.setQuery(q.slice(pos)); window.caret = 0; return true }
+    if (ctrl && !alt && key === Qt.Key_K) { window.setQuery(q.slice(0, pos)); window.caret = -1; return true }
+    return false
   }
 
   Connections {
@@ -982,27 +1049,43 @@ PanelWindow {
 
       // Room left of the filter button; argument pills sit right after the
       // typed text (ref 04 §2.2 WidthSizer).
-      readonly property real queryRoom: (filterButton.visible ? filterButton.x - window.px(12) : header.width - window.px(20)) - queryText.x
+      readonly property real queryRoom: (filterButton.visible ? filterButton.x - window.px(12) : header.width - window.px(20)) - queryBefore.x
+
+      readonly property string caretBefore: window.caret < 0 ? window.query : window.query.slice(0, window.caretPos())
+      readonly property string caretAfter: window.caret < 0 ? "" : window.query.slice(window.caretPos())
+      readonly property real queryFontPx: Math.round(Style.font.heading * 1.15 * window.zoom)
 
       Text {
-        id: queryText
+        id: queryBefore
         textFormat: Text.PlainText
         x: lead.x + lead.width + window.px(12)
-        width: Math.min(implicitWidth, header.queryRoom - (pills.visible ? pills.width + window.px(10) : 0))
         anchors.verticalCenter: parent.verticalCenter
-        text: window.query || (pills.visible ? "" : window.placeholder)
+        text: window.query ? header.caretBefore : (pills.visible ? "" : window.placeholder)
         color: window.look.foreground
         opacity: window.query ? 1 : 0.45
         font.family: window.look.fontFamily
-        font.pixelSize: Math.round(Style.font.heading * 1.15 * window.zoom)
-        elide: Text.ElideLeft
+        font.pixelSize: header.queryFontPx
       }
+
+      Text {
+        id: queryAfter
+        textFormat: Text.PlainText
+        x: queryBefore.x + queryBefore.contentWidth + Style.space(1)
+        anchors.verticalCenter: parent.verticalCenter
+        text: header.caretAfter
+        color: window.look.foreground
+        font.family: window.look.fontFamily
+        font.pixelSize: header.queryFontPx
+      }
+
+      // Keep the old `queryText` id for pill layout width.
+      readonly property real queryTextWidth: queryBefore.contentWidth + (header.caretAfter ? queryAfter.contentWidth + Style.space(1) : 0)
 
       Rectangle {
         width: Math.max(1, Style.space(2))
-        height: queryText.font.pixelSize + Style.space(4)
+        height: header.queryFontPx + Style.space(4)
         anchors.verticalCenter: parent.verticalCenter
-        x: queryText.x + (window.query ? Math.min(queryText.contentWidth, queryText.width) + Style.space(1) : 0)
+        x: queryBefore.x + (window.query ? queryBefore.contentWidth + Style.space(1) : 0)
         color: window.look.accent
         visible: window.shown && !window.actionPanelOpen && window.argFocus < 0
 
@@ -1019,7 +1102,7 @@ PanelWindow {
       Row {
         id: pills
         visible: window.argDefs.length > 0 && window.view.kind !== "alias"
-        x: queryText.x + (window.query ? queryText.width : 0) + window.px(10)
+        x: queryBefore.x + (window.query ? header.queryTextWidth : 0) + window.px(10)
         anchors.verticalCenter: parent.verticalCenter
         spacing: window.px(6)
 

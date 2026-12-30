@@ -250,19 +250,23 @@ function fallbackRows(query) {
 // the query.
 var CALCULATOR_ID = "calculator:result"
 
-function fileCandidate(path) {
-  var name = String(path).split("/").pop() || path
+function fileCandidate(entry) {
+  var path = typeof entry === "string" ? entry : String(entry.path || "")
+  var isDir = typeof entry === "object" && entry !== null ? !!entry.dir : false
+  var name = path.replace(/\/+$/, "").split("/").pop() || path
   return {
     id: "file:" + path, type: "command", kind: "file",
-    title: name, subtitle: path, typeLabel: "File",
-    glyph: "\uf07b", filePath: path, rootSearch: { when: "searching" }
+    title: name, subtitle: path, typeLabel: isDir ? "Folder" : "File",
+    // nf-fa-folder () for folders, nf-fa-file () for files.
+    glyph: isDir ? "\uf07b" : "\uf15b",
+    filePath: path, isDir: isDir, rootSearch: { when: "searching" }
   }
 }
 
 function fileSections(files) {
   if (!files || !files.length) return []
-  return [{ id: "files", title: "Files", rows: files.map(function(p) {
-    return { candidate: fileCandidate(p), record: null }
+  return [{ id: "files", title: "Files", rows: files.map(function(e) {
+    return { candidate: fileCandidate(e), record: null }
   }) }]
 }
 
